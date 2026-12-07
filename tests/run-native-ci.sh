@@ -15,3 +15,4 @@ for tool in bash node jq perl; do command -v "$tool"; done
 /usr/local/bin/python3.12 -m unittest discover -s tests -v
 pw useradd compat_test -m
 su -m compat_test -c '/usr/local/bin/bash tests/bluetooth-audio.sh'
+su -m compat_test -c '/usr/local/bin/bash tests/theme-splash.sh'
