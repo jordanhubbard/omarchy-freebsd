@@ -378,6 +378,8 @@ exit 17
             shutil.copyfile(upstream / "default/i18n" / language / "menu.json",
                             destination / "menu.json")
         self.adapt()
+        self.adapt()
+        self.assertEqual((self.tree / "default/omarchy/omarchy-menu.jsonc").read_text().count('"learn.arch":'), 1)
         # Exercise upstream's real translation function, which runs after the
         # FreeBSD menu rewrite, rather than just inspecting the rewritten JSON.
         result = subprocess.run(["node", "-e", '''
@@ -419,6 +421,7 @@ assert.deepEqual(indicatorEntriesFromSettings({}), ['Reminder', 'NightLight', 'D
 const old = {items: ['Dictation', 'Reminder', {id:'ScreenRecording'}, 'PasswordlessSudo', {id:'RemoteSession'}, {id:'NightLight', detail:7}, 'UserPlugin']};
 assert.deepEqual(indicatorEntriesFromSettings(old), ['Reminder', {id:'NightLight', detail:7}, 'UserPlugin']);
 assert.equal(old.items.length, 7);
+assert.deepEqual(indicatorEntriesFromSettings({items:['PasswordlessLogin', {id:'PasswordlessLogin'}, 'Reminder']}), ['Reminder']);
 assert.deepEqual(indicatorEntriesFromSettings({indicators:['Dictation','ScreenRecording']}), []);
 """
         subprocess.run(["node", "-e", program], check=True, capture_output=True, text=True)
