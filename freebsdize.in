@@ -160,7 +160,7 @@ from pathlib import Path
 import sys
 tree = Path(sys.argv[1])
 blocked = {
-    "omarchy-kernel", "omarchy-boot-direct",
+    "omarchy-kernel", "omarchy-boot-direct", "omarchy-system-login",
     "omarchy-sudo-passwordless",
     "omarchy-dev-install-ydoo", "omarchy-dev-pkg-test",
     "omarchy-refresh-limine", "omarchy-refresh-plymouth", "omarchy-refresh-pacman",
@@ -353,6 +353,7 @@ PYPOWER
       -e "s#/usr/share/($PREFIX_SHARE)([/\" ]|\$)#$PREFIX/share/\1\2#g" \
       -e "s|/usr/bin/omarchy-|$PREFIX/bin/omarchy-|g" \
       -e "s#/usr/bin/(systemctl|systemd-run|timedatectl|powerprofilesctl)#$PREFIX/libexec/omarchy/compat/\1#g" \
+      -e "s#/usr/bin/python3([^A-Za-z0-9_.-]|\$)#$PYTHON_CMD\1#g" \
       -e "s#/usr/bin/($GNU_COREUTILS|grep|find)([^A-Za-z0-9_.-]|\$)#$PREFIX/libexec/omarchy/gnubin/\1\2#g" \
       -e "s#/usr/bin/(bt-agent|fcitx5|fprintd-list|gtk-update-icon-cache|herdr|hyprctl|pipewire|tailscale|updatedb)#$LOCALBASE/bin/\1#g" \
       -e "s|/usr/lib/systemd/user|$DATADIR/default/systemd/user|g" \
