@@ -302,6 +302,43 @@ MISEGUARD
         /local stem=.*file_binary#omarchy-/ { print "  stem=${stem#daemonarchy-}" }
         /metadata_value=.*BASH_REMATCH/ { print "      metadata_value=${metadata_value//omarchy /daemonarchy }" }
       ' >"$tree/bin/daemonarchy"
+    # Final 4.6 shares a batched collector between metadata and group lookup.
+    "$PYTHON_CMD" - "$tree/bin/daemonarchy" <<'PYROUTER'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text()
+if "collect_command_files() {" in text:
+    start = text.index("collect_command_files() {")
+    end = text.index("\n}\n", start) + 2
+    original = text[start:end]
+    updated = original.replace('  local prefix="$2"', '''  local prefix="$2"
+  local prefixes=("$prefix")
+  case "$prefix" in
+    omarchy-*) prefixes+=("daemonarchy-${prefix#omarchy-}") ;;
+    daemonarchy-*) prefixes+=("omarchy-${prefix#daemonarchy-}") ;;
+  esac''')
+    updated = updated.replace('    for file in "$dir/$prefix"*; do',
+                              '    for prefix in "${prefixes[@]}"; do\n    for file in "$dir/$prefix"*; do')
+    updated = updated.replace('    done\n  done\n}', '    done\n    done\n  done\n}')
+    assert updated != original and 'local prefixes=' in updated
+    text = text[:start] + updated + text[end:]
+    replacements = {
+        '    awk -v limit="$METADATA_SCAN_LIMIT"': '    "%%LOCALBASE%%/bin/gawk" -v limit="$METADATA_SCAN_LIMIT"',
+        'sub(/^omarchy-/, "", stem)': 'sub(/^(omarchy|daemonarchy)-/, "", stem)',
+        '          v = m[2]': '          v = m[2]\n          gsub(/omarchy /, "daemonarchy ", v)',
+        'grep_files=("$OMARCHY_BIN_DIR"/omarchy-*)': 'grep_files=("$OMARCHY_BIN_DIR"/omarchy-* "$OMARCHY_BIN_DIR"/daemonarchy-*)',
+        'for file in "$dir/omarchy-$first"-*; do': 'for file in "$dir/omarchy-$first"-* "$dir/daemonarchy-$first"-*; do',
+        'for file in "$OMARCHY_BIN_DIR/omarchy-$group"-* "$OMARCHY_BIN_DIR/daemonarchy-$group"-*; do': 'for file in "$dir/omarchy-$group"-* "$dir/daemonarchy-$group"-*; do',
+        'resolve_binary_path "omarchy-$group" && return 0': '{ resolve_binary_path "daemonarchy-$group" || resolve_binary_path "omarchy-$group"; } && return 0',
+        'if resolve_binary_path "omarchy-$group"; then': 'if resolve_binary_path "daemonarchy-$group" || resolve_binary_path "omarchy-$group"; then',
+        '=.*omarchy[[:space:]]+': '=.*(omarchy|daemonarchy)[[:space:]]+',
+    }
+    for before, after in replacements.items():
+        assert before in text, f"Upstream router changed: {before}"
+        text = text.replace(before, after)
+    path.write_text(text)
+PYROUTER
     chmod +x "$tree/bin/daemonarchy"
   fi
 }

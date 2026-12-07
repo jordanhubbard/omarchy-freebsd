@@ -5,7 +5,7 @@ set -eu
 test "$(uname -s)" = FreeBSD
 test "$(id -u)" = 0
 freebsd-version -ku
-pkg install -y bash python312 py312-pygobject node24 jq perl5 coreutils findutils
+pkg install -y bash python312 py312-pygobject node24 jq perl5 coreutils findutils gawk
 export OMARCHY_TEST_ROUTER="$(pwd)/omarchy/bin/omarchy"
 export OMARCHY_TEST_MENU="$(pwd)/omarchy/default/omarchy/omarchy-menu.jsonc"
 export OMARCHY_TEST_BINDINGS="$(pwd)/omarchy/default/hypr/bindings/applications.lua"
