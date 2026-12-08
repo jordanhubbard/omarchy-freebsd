@@ -1,0 +1,30 @@
+{
+  "schema": "daemonarchy/compatibility-development-control@1",
+  "observed": "2026-12-07T04:00:22.583692+00:00",
+  "upstream_owned_source": "3d897781b81579154f993e3bef3738ebb865fd9e",
+  "baseline_compatibility_source": "1923ffefc9fb5328e7d2054a01433e7cb77551eb",
+  "reproduced_failures": [
+    "Final upstream removed learn.arch; actual upstream menu/translation functions no longer expose the native FreeBSD Handbook row.",
+    "Final upstream adds PasswordlessLogin; original indicator control rejects the unqualified default and settings option."
+  ],
+  "repair": [
+    "Restore the existing native handbook menu id when upstream omits it; protect native translations and retain one entry across repeated adaptation.",
+    "Filter PasswordlessLogin with the existing unsupported indicators from defaults, settings choices and saved string/object entries. Preserve old native filter recognition."
+  ],
+  "focused_controls": {
+    "original_two_cases": "passed on Linux aarch64 against actual final upstream source",
+    "repeated_handbook_adaptation": "passed with every original translation assertion retained and one-entry assertion added",
+    "saved_passwordless_entries": "passed with original indicator assertions retained and string/object saved-entry case added"
+  },
+  "original_full_file_observation": {
+    "tests": 18,
+    "failures": 4,
+    "errors": 2,
+    "skips": 5,
+    "exit": 1,
+    "limits": "Four failed cases use BSD sed/tar behavior unavailable on this Linux controller. Two source-semantic errors reproduced and repaired independently. Original full output remains retained; no repeated full-file pass is claimed."
+  },
+  "native_FreeBSD_qualified": false,
+  "rendered_desktop_qualified": false,
+  "release_qualified": false
+}

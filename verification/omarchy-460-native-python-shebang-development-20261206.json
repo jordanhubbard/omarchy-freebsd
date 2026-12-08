@@ -1,0 +1,23 @@
+{
+  "schema": "daemonarchy/compatibility-development-control@1",
+  "observed": "2026-12-07T04:49:25.897296+00:00",
+  "baseline_revision": "e2db65de35009c08fe6a7b65a4cab5149c1d9375",
+  "selected_Omarchy_source": "3d897781b81579154f993e3bef3738ebb865fd9e",
+  "native_platform": "FreeBSD 16.0-CURRENT arm64, ABI1600032",
+  "failure": "Original native stage QA rejects upstream /usr/bin/python3 in the idle ScreenSaver helper; the QML launcher also names that nonexistent native interpreter path.",
+  "repair": "Rewrite exact /usr/bin/python3 path boundaries to the selected PYTHON_CMD in executable headers and launch commands, preserving longer unrelated names. Hide and refuse the unsupported Linux greetd login configurator.",
+  "focused_native_results": {
+    "original_interpreter_control_exit": 1,
+    "candidate_interpreter_control_exit": 0,
+    "original_shebang_control_exit": 1,
+    "candidate_shebang_control_exit": 0,
+    "real_helper_and_launcher_execution": true,
+    "longer_python3_custom_path_preserved": true
+  },
+  "selected_source_SHA256": {
+    "freebsdize.in": "f916a4f08e003ed89b271b931a61d47102b71ac5689efaf2dc67eb5ef30d34fa",
+    "tests/test_desktop_defaults.py": "5acb42636d8786409798cee53c09fefcbbc352112b6d52a70e8386e1091e5972"
+  },
+  "scope": "Focused source/runtime and original shebang-function controls on actual upstream file fixtures. The full native port producer, original complete stage QA, rendered desktop and release acceptance remain pending.",
+  "release_qualified": false
+}

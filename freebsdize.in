@@ -77,6 +77,7 @@ blocked_commands = {"omarchy-dns", "omarchy-network-band", "omarchy-network-qr",
                     "omarchy-dev-pkg-test"}
 retained_commands = set()
 native_labels = {}
+handbook_seen = False
 for line in path.read_text().splitlines():
     stripped = line.strip().rstrip(",")
     if not stripped.startswith('"'):
@@ -92,6 +93,8 @@ for line in path.read_text().splitlines():
     retained_commands.update(re.findall(r"omarchy-[a-zA-Z0-9-]+", value.get("action", "")))
     original_label = value.get("label")
     if key == "learn.arch":
+        handbook_seen = True
+        native_labels[key] = "FreeBSD Handbook"
         value.update(icon="", label="FreeBSD Handbook", action="omarchy-launch-browser https://docs.freebsd.org/en/books/handbook/")
     elif key == "learn.omarchy":
         value.update(label="Daemonarchy", action="omarchy-launch-browser https://github.com/jordanhubbard/daemonarchy/blob/main/docs/getting-started.md")
@@ -115,6 +118,17 @@ for line in path.read_text().splitlines():
     if value.get("label") != original_label:
         native_labels[key] = value["label"]
     rows.append("  " + json.dumps(key) + ": " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + ",")
+# Final 4.6 removed the Arch documentation row. Keep the native handbook
+# entry available under the existing menu id and protect its label below.
+if not handbook_seen:
+    key = "learn.arch"
+    value = {"icon": "", "label": "FreeBSD Handbook",
+             "action": "omarchy-launch-browser https://docs.freebsd.org/en/books/handbook/"}
+    closing = [index for index, line in enumerate(rows) if line.strip() == "}"]
+    if len(closing) != 1:
+        raise ValueError("Review the upstream menu closing row before packaging")
+    rows.insert(closing[0], "  " + json.dumps(key) + ": " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + ",")
+    native_labels[key] = value["label"]
 path.write_text("\n".join(rows) + "\n")
 # Omarchy 4.5 translates defaults after parsing them. Its Linux catalog labels
 # must not overwrite the FreeBSD captions above. Native captions use English
@@ -146,7 +160,7 @@ from pathlib import Path
 import sys
 tree = Path(sys.argv[1])
 blocked = {
-    "omarchy-kernel", "omarchy-boot-direct",
+    "omarchy-kernel", "omarchy-boot-direct", "omarchy-system-login",
     "omarchy-sudo-passwordless",
     "omarchy-dev-install-ydoo", "omarchy-dev-pkg-test",
     "omarchy-refresh-limine", "omarchy-refresh-plymouth", "omarchy-refresh-pacman",
@@ -199,17 +213,18 @@ indicator = widgets / "Indicators.qml"
 # These depend on Linux-only capture, gliff /proc probes, or root-policy and
 # systemd expiry/package hooks that have not been ported. Do not offer them
 # until a native implementation and its lifecycle have been qualified.
-unsupported_indicators = {"Dictation", "ScreenRecording", "PasswordlessSudo", "RemoteSession"}
+unsupported_indicators = {"Dictation", "ScreenRecording", "PasswordlessSudo", "PasswordlessLogin", "RemoteSession"}
 if indicator.is_file():
     text = indicator.read_text()
     for name in unsupported_indicators:
         text = text.replace(json.dumps(name) + ', ', '')
     old = 'if (id !== "") result.push(item)'
     previous = 'if (id !== "" && id !== "Dictation" && id !== "ScreenRecording") result.push(item)'
+    previous_native = 'if (id !== "" && id !== "Dictation" && id !== "PasswordlessSudo" && id !== "RemoteSession" && id !== "ScreenRecording") result.push(item)'
     new = 'if (id !== ""' + ''.join(' && id !== ' + json.dumps(name) for name in sorted(unsupported_indicators)) + ') result.push(item)'
-    if old not in text and previous not in text and new not in text:
+    if old not in text and previous not in text and previous_native not in text and new not in text:
         raise ValueError("Review the upstream indicator settings filter before packaging")
-    indicator.write_text(text.replace(old, new).replace(previous, new))
+    indicator.write_text(text.replace(old, new).replace(previous, new).replace(previous_native, new))
 manifest = widgets / "Indicators.manifest.json"
 if manifest.is_file():
     data = json.loads(manifest.read_text())
@@ -287,6 +302,43 @@ MISEGUARD
         /local stem=.*file_binary#omarchy-/ { print "  stem=${stem#daemonarchy-}" }
         /metadata_value=.*BASH_REMATCH/ { print "      metadata_value=${metadata_value//omarchy /daemonarchy }" }
       ' >"$tree/bin/daemonarchy"
+    # Final 4.6 shares a batched collector between metadata and group lookup.
+    "$PYTHON_CMD" - "$tree/bin/daemonarchy" <<'PYROUTER'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text()
+if "collect_command_files() {" in text:
+    start = text.index("collect_command_files() {")
+    end = text.index("\n}\n", start) + 2
+    original = text[start:end]
+    updated = original.replace('  local prefix="$2"', '''  local prefix="$2"
+  local prefixes=("$prefix")
+  case "$prefix" in
+    omarchy-*) prefixes+=("daemonarchy-${prefix#omarchy-}") ;;
+    daemonarchy-*) prefixes+=("omarchy-${prefix#daemonarchy-}") ;;
+  esac''')
+    updated = updated.replace('    for file in "$dir/$prefix"*; do',
+                              '    for prefix in "${prefixes[@]}"; do\n    for file in "$dir/$prefix"*; do')
+    updated = updated.replace('    done\n  done\n}', '    done\n    done\n  done\n}')
+    assert updated != original and 'local prefixes=' in updated
+    text = text[:start] + updated + text[end:]
+    replacements = {
+        '    awk -v limit="$METADATA_SCAN_LIMIT"': '    "%%LOCALBASE%%/bin/gawk" -v limit="$METADATA_SCAN_LIMIT"',
+        'sub(/^omarchy-/, "", stem)': 'sub(/^(omarchy|daemonarchy)-/, "", stem)',
+        '          v = m[2]': '          v = m[2]\n          gsub(/omarchy /, "daemonarchy ", v)',
+        'grep_files=("$OMARCHY_BIN_DIR"/omarchy-*)': 'grep_files=("$OMARCHY_BIN_DIR"/omarchy-* "$OMARCHY_BIN_DIR"/daemonarchy-*)',
+        'for file in "$dir/omarchy-$first"-*; do': 'for file in "$dir/omarchy-$first"-* "$dir/daemonarchy-$first"-*; do',
+        'for file in "$OMARCHY_BIN_DIR/omarchy-$group"-* "$OMARCHY_BIN_DIR/daemonarchy-$group"-*; do': 'for file in "$dir/omarchy-$group"-* "$dir/daemonarchy-$group"-*; do',
+        'resolve_binary_path "omarchy-$group" && return 0': '{ resolve_binary_path "daemonarchy-$group" || resolve_binary_path "omarchy-$group"; } && return 0',
+        'if resolve_binary_path "omarchy-$group"; then': 'if resolve_binary_path "daemonarchy-$group" || resolve_binary_path "omarchy-$group"; then',
+        '=.*omarchy[[:space:]]+': '=.*(omarchy|daemonarchy)[[:space:]]+',
+    }
+    for before, after in replacements.items():
+        assert before in text, f"Upstream router changed: {before}"
+        text = text.replace(before, after)
+    path.write_text(text)
+PYROUTER
     chmod +x "$tree/bin/daemonarchy"
   fi
 }
@@ -338,6 +390,7 @@ PYPOWER
       -e "s#/usr/share/($PREFIX_SHARE)([/\" ]|\$)#$PREFIX/share/\1\2#g" \
       -e "s|/usr/bin/omarchy-|$PREFIX/bin/omarchy-|g" \
       -e "s#/usr/bin/(systemctl|systemd-run|timedatectl|powerprofilesctl)#$PREFIX/libexec/omarchy/compat/\1#g" \
+      -e "s#/usr/bin/python3([^A-Za-z0-9_.-]|\$)#$PYTHON_CMD\1#g" \
       -e "s#/usr/bin/($GNU_COREUTILS|grep|find)([^A-Za-z0-9_.-]|\$)#$PREFIX/libexec/omarchy/gnubin/\1\2#g" \
       -e "s#/usr/bin/(bt-agent|fcitx5|fprintd-list|gtk-update-icon-cache|herdr|hyprctl|pipewire|tailscale|updatedb)#$LOCALBASE/bin/\1#g" \
       -e "s|/usr/lib/systemd/user|$DATADIR/default/systemd/user|g" \

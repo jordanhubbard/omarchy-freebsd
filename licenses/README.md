@@ -44,6 +44,7 @@ omarchy-freebsd is the repository that the `x11-wm/omarchy` port in daemonarchy-
 - `freebsd-bin/omarchy-snapshot`
 - `freebsd-bin/omarchy-system-stats`
 - `freebsd-bin/omarchy-theme-set-browser-policy`
+- `freebsd-bin/omarchy-theme-set-splash`
 - `freebsd-bin/omarchy-update`
 - `freebsd-bin/omarchy-update-analyze-logs`
 - `freebsd-bin/omarchy-update-aur-pkgs`

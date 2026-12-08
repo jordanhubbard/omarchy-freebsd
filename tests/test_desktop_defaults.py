@@ -52,6 +52,25 @@ class DesktopDefaults(unittest.TestCase):
                                  "--in-place", str(self.tree)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_python_runtime_paths_follow_selected_interpreter(self):
+        service = self.tree / "shell/plugins/services/idle"
+        service.mkdir(parents=True)
+        helper = service / "screensaver.py"
+        helper.write_text("#!/usr/bin/python3\nprint('native-python')\n")
+        helper.chmod(0o755)
+        qml = service / "Service.qml"
+        qml.write_text('command: ["/usr/bin/python3"]\nother: "/usr/bin/python3-custom"\n')
+        launcher = self.tree / "bin/omarchy-python-probe"
+        launcher.write_text("#!/bin/bash\nexec /usr/bin/python3 " + str(helper) + "\n")
+        self.adapt()
+        self.assertEqual(helper.read_text().splitlines()[0], "#!" + sys.executable)
+        self.assertIn('command: ["' + sys.executable + '"]', qml.read_text())
+        self.assertIn('"/usr/bin/python3-custom"', qml.read_text())
+        for argv in ([str(helper)], ["bash", str(launcher)]):
+            result = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "native-python")
+
     def test_transient_worker_forwards_named_and_explicit_environment(self):
         shim = self.substituted("compat/systemd-run")
         env = dict(self.env, FORWARD_VALUE="caller value", EXPLICIT_VALUE="stale")
@@ -378,6 +397,8 @@ exit 17
             shutil.copyfile(upstream / "default/i18n" / language / "menu.json",
                             destination / "menu.json")
         self.adapt()
+        self.adapt()
+        self.assertEqual((self.tree / "default/omarchy/omarchy-menu.jsonc").read_text().count('"learn.arch":'), 1)
         # Exercise upstream's real translation function, which runs after the
         # FreeBSD menu rewrite, rather than just inspecting the rewritten JSON.
         result = subprocess.run(["node", "-e", '''
@@ -419,6 +440,7 @@ assert.deepEqual(indicatorEntriesFromSettings({}), ['Reminder', 'NightLight', 'D
 const old = {items: ['Dictation', 'Reminder', {id:'ScreenRecording'}, 'PasswordlessSudo', {id:'RemoteSession'}, {id:'NightLight', detail:7}, 'UserPlugin']};
 assert.deepEqual(indicatorEntriesFromSettings(old), ['Reminder', {id:'NightLight', detail:7}, 'UserPlugin']);
 assert.equal(old.items.length, 7);
+assert.deepEqual(indicatorEntriesFromSettings({items:['PasswordlessLogin', {id:'PasswordlessLogin'}, 'Reminder']}), ['Reminder']);
 assert.deepEqual(indicatorEntriesFromSettings({indicators:['Dictation','ScreenRecording']}), []);
 """
         subprocess.run(["node", "-e", program], check=True, capture_output=True, text=True)
