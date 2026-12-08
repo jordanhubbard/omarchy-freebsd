@@ -107,6 +107,10 @@ duration syntax fails before the worker starts. The native regression checks
 actual daemon supervision, deadline exit, child termination and pidfile cleanup.
 This process control does not establish graphical OSD/session acceptance.
 
+Omarchy 4.6 theme changes retain FreeBSD loader and SDDM configuration. The
+Linux boot-splash color hook is inactive on FreeBSD, so signing in and changing
+a desktop theme require no administrator prompt for boot-splash credentials.
+
 ## License
 
 This repository is part of the Daemonarchy project. See [LICENSE](LICENSE) and [licenses/README.md](licenses/README.md) for which files are under which license.
