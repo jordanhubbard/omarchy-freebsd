@@ -272,6 +272,31 @@ MISEGUARD
     } >"$mise_work.new"
     mv "$mise_work.new" "$mise_work"
   fi
+  # Upstream 4.6.1-4.6.3 migrations repair Arch installations (systemd units,
+  # udev, mkinitcpio, /etc/fstab, pacman keyrings). On FreeBSD some would exit
+  # 75 forever for want of a Linux file, holding back every later migration, and
+  # others would run sudo. Keep the names, so they are marked done, and do
+  # nothing. Review each new upstream migration when syncing.
+  local migration
+  for migration in \
+    1792977340 1793143637 1795943076 1796092766 1796196139 1796201588 \
+    1796257650 1796274360 1796295003 1796310905 1796347250 1796372352 \
+    1796559010 1796567651 1796567652 1796583325 1796591343 1796627673 \
+    1796658668 1796852927 1796858936 1796950673 1797103172 1797109732 \
+    1797182527 1797234598 1797244131 1797245132 1797249403 1797258304 \
+    1797278469 1797578202 1797591414 1797807424 1798060649 1798071784; do
+    [[ -f $tree/migrations/$migration.sh ]] || continue
+    printf '%s\n' '# Arch-only upstream migration: nothing to do on FreeBSD.' 'exit 0' \
+      >"$tree/migrations/$migration.sh"
+  done
+  # FreeBSD pkill(1) has no --require-handler, and BSD grep spells NUL after a
+  # file name --null.
+  if [[ -f $tree/bin/omarchy-restart-terminal ]]; then
+    sed -i '' 's/ --require-handler//' "$tree/bin/omarchy-restart-terminal"
+  fi
+  if [[ -f $tree/default/bash/completions ]]; then
+    sed -i '' 's/grep -HZ /grep -H --null /' "$tree/default/bash/completions"
+  fi
   # Keep the metadata format and omarchy-* binaries the router discovers.
   # Only its public routes/help use Daemonarchy's name.
   if [[ -f $tree/bin/omarchy ]]; then
