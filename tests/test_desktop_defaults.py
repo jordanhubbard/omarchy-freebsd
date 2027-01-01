@@ -71,6 +71,20 @@ class DesktopDefaults(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "native-python")
 
+    def test_arch_only_migrations_and_linux_options_are_neutralized(self):
+        migrations = self.tree / "migrations"
+        migrations.mkdir()
+        # 1796372352 defers forever without a udev rule; 1795613633 is older.
+        (migrations / "1796372352.sh").write_text("exit 75\n")
+        (migrations / "1795613633.sh").write_text("echo kept\n")
+        terminal = self.tree / "bin/omarchy-restart-terminal"
+        terminal.write_text("#!/bin/bash\npkill -SIGUSR2 --require-handler -x ghostty\n")
+        self.adapt()
+        result = subprocess.run(["bash", "-euo", "pipefail", str(migrations / "1796372352.sh")])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual((migrations / "1795613633.sh").read_text(), "echo kept\n")
+        self.assertIn("pkill -SIGUSR2 -x ghostty", terminal.read_text())
+
     def test_transient_worker_forwards_named_and_explicit_environment(self):
         shim = self.substituted("compat/systemd-run")
         env = dict(self.env, FORWARD_VALUE="caller value", EXPLICIT_VALUE="stale")
